@@ -367,6 +367,8 @@ function closeWorkbench() {
     document.removeEventListener('webkitfullscreenchange', syncWorkbenchLayout);
     restoreThemeColor?.();
     restoreThemeColor = null;
+    document.documentElement.classList.remove('card-workbench-host-open');
+    document.body.classList.remove('card-workbench-host-open');
     overlay?.remove();
     overlay = null;
     iframe = null;
@@ -407,6 +409,8 @@ function syncWorkbenchLayout() {
 
 function openWorkbench() {
     if (overlay) return;
+    document.documentElement.classList.add('card-workbench-host-open');
+    document.body.classList.add('card-workbench-host-open');
     overlay = document.createElement('section');
     overlay.className = 'card-workbench-overlay';
     overlay.setAttribute('role', 'dialog');
