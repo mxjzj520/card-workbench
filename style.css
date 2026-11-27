@@ -1,0 +1,55 @@
+#card_workbench_extension_settings .notes { margin: 0 0 10px; }
+#card_workbench_open { min-height: 38px; }
+.card-workbench-overlay {
+  position: fixed;
+  z-index: 100000;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 42px minmax(0, 1fr);
+  padding: clamp(8px, 2vh, 20px);
+  background: rgba(15, 15, 15, .72);
+}
+.card-workbench-overlay[hidden] { display: none; }
+.card-workbench-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: min(1500px, 100%);
+  margin: 0 auto;
+  padding: 0 8px;
+  border-radius: 8px 8px 0 0;
+  background: #f2f2f0;
+}
+.card-workbench-toolbar button {
+  min-width: 40px;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: #333;
+  font-size: 20px;
+  cursor: pointer;
+}
+.card-workbench-frame {
+  width: min(1500px, 100%);
+  height: 100%;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 0 0 8px 8px;
+  background: #efefed;
+}
+.card-workbench-safe-area {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  padding: env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+}
+.card-workbench-frame:fullscreen::backdrop { background: #fff; }
+@media (max-width: 820px), (pointer: coarse) and (max-height: 500px) {
+  .card-workbench-overlay { grid-template-rows: auto minmax(0, 1fr); padding: 0; background: #fff; }
+  .card-workbench-overlay.card-workbench-inline-close { grid-template-rows: minmax(0, 1fr); }
+  .card-workbench-inline-close .card-workbench-toolbar { display: none; }
+  .card-workbench-toolbar, .card-workbench-frame { width: 100%; border-radius: 0; }
+  .card-workbench-toolbar { min-height: 42px; background: #fff; padding: env(safe-area-inset-top,0px) max(8px, env(safe-area-inset-right,0px)) 0 max(8px, env(safe-area-inset-left,0px)); }
+  .card-workbench-toolbar button { min-width: 44px; min-height: 44px; }
+  .card-workbench-frame { background: #fff; }
+}
