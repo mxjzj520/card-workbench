@@ -1,7 +1,13 @@
 import { getContext, renderExtensionTemplateAsync } from '../../../extensions.js';
 import { getRequestHeaders } from '../../../../script.js';
+import { isAdmin } from '../../../user.js';
 
 const EXTENSION_ID = `third-party/${decodeURIComponent(new URL('.', import.meta.url).pathname.split('/').at(-2))}`;
+const EXTENSION_FOLDER = EXTENSION_ID.slice('third-party/'.length);
+const AUTO_UPDATE_INTERVAL = 15 * 60_000;
+let nextUpdateCheck = 0;
+let updateInProgress = false;
+let reloadRequired = false;
 const APP_SOURCE = 'card-workbench-app';
 const HOST_SOURCE = 'card-workbench-st-host';
 const WORLD_NAME_INVALID = /[<>:"/\\|?*\u0000-\u001f]/;
@@ -431,7 +437,9 @@ function openWorkbench() {
     iframe.className = 'card-workbench-frame';
     iframe.title = '写卡工作台';
     iframe.allowFullscreen = true;
-    iframe.src = new URL('./workbench.html', import.meta.url).href;
+    const frameUrl = new URL('./workbench.html', import.meta.url);
+    frameUrl.searchParams.set('v', '1.1.7');
+    iframe.src = frameUrl.href;
     iframe.addEventListener('load', () => {
         postToWorkbench({ type: 'ready' });
         syncWorkbenchLayout();
@@ -457,6 +465,56 @@ function onKeyDown(event) {
     if (event.key === 'Escape' && overlay && !document.fullscreenElement && !document.webkitFullscreenElement) requestWorkbenchClose();
 }
 
+function getUpdateSettings() {
+    const settings = getContext().extensionSettings;
+    return settings.cardWorkbench ??= {};
+}
+
+async function checkWorkbenchUpdate(status) {
+    if (document.hidden || !navigator.onLine || updateInProgress || reloadRequired || Date.now() < nextUpdateCheck || getUpdateSettings().autoUpdate === false) return;
+    nextUpdateCheck = Date.now() + AUTO_UPDATE_INTERVAL;
+    updateInProgress = true;
+    const check = async () => {
+        const discovered = await fetch('/api/extensions/discover', { cache: 'no-cache', signal: AbortSignal.timeout(15_000) });
+        if (!discovered.ok) throw new Error(`discover HTTP ${discovered.status}`);
+        const extension = (await discovered.json()).find(item => item.name === EXTENSION_ID);
+        if (!extension || !['global', 'local'].includes(extension.type) || (extension.type === 'global' && !isAdmin())) return;
+        const request = (action, timeout) => fetch(`/api/extensions/${action}`, {
+            method: 'POST',
+            headers: getRequestHeaders(),
+            body: JSON.stringify({ extensionName: EXTENSION_FOLDER, global: extension.type === 'global' }),
+            signal: AbortSignal.timeout(timeout),
+        });
+        const response = await request('version', 30_000);
+        if (!response.ok) throw new Error(`version HTTP ${response.status}`);
+        const version = await response.json();
+        const officialRepo = /^https:\/\/github\.com\/mxjzj520\/card-workbench(?:\.git)?\/?$/i;
+        if (version.currentBranchName !== 'main' || !officialRepo.test(version.remoteUrl || '')) {
+            status.textContent = '自动更新适用于通过官方仓库链接安装的主分支。';
+            return;
+        }
+        if (version.isUpToDate !== false || getUpdateSettings().autoUpdate === false) return;
+        const result = await request('update', 60_000);
+        if (!result.ok) throw new Error(`update HTTP ${result.status}`);
+        await result.json();
+        reloadRequired = true;
+        status.textContent = '工作台新版已下载，保存后刷新酒馆即可使用。';
+        globalThis.toastr?.info(status.textContent, '写卡工作台');
+    };
+    try {
+        if (navigator.locks) {
+            await navigator.locks.request(`card-workbench:update:${EXTENSION_FOLDER}`, { ifAvailable: true }, lock => lock && check());
+        } else {
+            await check();
+        }
+    } catch (error) {
+        status.textContent = '暂未完成更新检查，请确认酒馆服务器能访问 GitHub。';
+        console.warn('写卡工作台自动更新未完成', error);
+    } finally {
+        updateInProgress = false;
+    }
+}
+
 export async function init() {
     const settingsContainer = document.getElementById('extensions_settings');
     if (!settingsContainer || document.getElementById('card_workbench_extension_settings')) return;
@@ -467,6 +525,21 @@ export async function init() {
     if (!settings) return;
     settingsContainer.append(settings);
     settings.querySelector('#card_workbench_open')?.addEventListener('click', openWorkbench);
+    const autoUpdate = settings.querySelector('#card_workbench_auto_update');
+    const updateStatus = settings.querySelector('#card_workbench_update_status');
+    if (autoUpdate && updateStatus) {
+        autoUpdate.checked = getUpdateSettings().autoUpdate !== false;
+        const check = () => void checkWorkbenchUpdate(updateStatus);
+        autoUpdate.addEventListener('change', () => {
+            getUpdateSettings().autoUpdate = autoUpdate.checked;
+            getContext().saveSettingsDebounced();
+            if (autoUpdate.checked) { nextUpdateCheck = 0; check(); }
+        });
+        setTimeout(check, 1500);
+        setInterval(check, AUTO_UPDATE_INTERVAL);
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('online', check);
+    }
     window.addEventListener('message', onWorkbenchMessage);
     window.addEventListener('keydown', onKeyDown);
 }

@@ -1,11 +1,11 @@
-const CACHE_NAME = 'card-workbench-pages-v1.1.6';
-const NETWORK_ONLY = new Set(['/api/', '/data/', '/user/', '/characters/', '/worlds/']);
+const CACHE_NAME = 'card-workbench-pages-v1.1.7';
 const APP_SHELL = ['./', './index.html', './workbench.html', './site.webmanifest', './icon-192.png', './icon-512.png'];
+const SHELL_URLS = new Set(APP_SHELL.map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
+      .then(cache => cache.addAll(APP_SHELL.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -20,17 +20,19 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin || [...NETWORK_ONLY].some(prefix => url.pathname.startsWith(prefix))) return;
+  if (event.request.method !== 'GET') return;
+  if (event.request.mode === 'navigate') url.search = '';
+  if (!SHELL_URLS.has(url.href)) return;
   event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    let response;
     try {
-      const response = await fetch(event.request, { cache: 'no-store' });
-      if (response.ok && event.request.destination !== 'image') {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(event.request, response.clone());
-      }
+      response = await fetch(event.request, { cache: 'no-store' });
+    } catch { /* Offline. */ }
+    if (response?.ok) {
+      if (!response.redirected) await cache.put(url, response.clone()).catch(() => {});
       return response;
-    } catch {
-      return (await caches.match(event.request)) || caches.match('./workbench.html');
     }
+    return (await cache.match(url)) || response || Response.error();
   })());
 });

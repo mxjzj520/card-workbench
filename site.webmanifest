@@ -2,6 +2,7 @@
   "name": "写卡工作台",
   "short_name": "写卡",
   "lang": "zh-CN",
+  "id": "./workbench.html",
   "start_url": "./workbench.html",
   "scope": "./",
   "display": "standalone",
