@@ -438,7 +438,7 @@ function openWorkbench() {
     iframe.title = '写卡工作台';
     iframe.allowFullscreen = true;
     const frameUrl = new URL('./workbench.html', import.meta.url);
-    frameUrl.searchParams.set('v', '1.2.1');
+    frameUrl.searchParams.set('v', '1.2.2');
     iframe.src = frameUrl.href;
     iframe.addEventListener('load', () => {
         postToWorkbench({ type: 'ready' });
