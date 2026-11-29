@@ -1,4 +1,4 @@
-const CACHE_NAME = 'card-workbench-pages-v1.2.3';
+const CACHE_NAME = 'card-workbench-pages-v1.2.4';
 const APP_SHELL = ['./', './index.html', './workbench.html', './site.webmanifest', './icon-192.png', './icon-512.png'];
 const SHELL_URLS = new Set(APP_SHELL.map(path => new URL(path, self.registration.scope).href));
 
