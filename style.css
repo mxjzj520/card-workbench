@@ -92,3 +92,8 @@ body.card-workbench-host-open { overflow: hidden !important; }
     background: #fff;
   }
 }
+html.card-workbench-host-open.card-workbench-host-night,
+html.card-workbench-host-night body.card-workbench-host-open { background: #080808 !important; }
+.card-workbench-host-night :is(.card-workbench-overlay,.card-workbench-frame,.card-workbench-toolbar) { background: #080808; }
+.card-workbench-host-night .card-workbench-toolbar button { color: #cfcfcd; }
+.card-workbench-host-night .card-workbench-frame:fullscreen::backdrop { background: #080808; }

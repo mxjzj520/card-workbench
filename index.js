@@ -16,6 +16,7 @@ let overlay = null;
 let iframe = null;
 let safeAreaObserver = null;
 let restoreThemeColor = null;
+let workbenchNight = false;
 const mobileLayout = () => window.matchMedia('(max-width: 820px), (pointer: coarse) and (max-height: 500px)').matches;
 
 function jsonClone(value) {
@@ -347,7 +348,12 @@ async function onWorkbenchMessage(event) {
     }
     if (message.type === 'workbench-layout-ready') {
         overlay?.classList.add('card-workbench-inline-close');
+        setWorkbenchTheme(message.night);
         syncWorkbenchLayout();
+        return;
+    }
+    if (message.type === 'workbench-theme' && typeof message.night === 'boolean') {
+        setWorkbenchTheme(message.night);
         return;
     }
     if (message.type === 'close-workbench') {
@@ -378,6 +384,7 @@ function closeWorkbench() {
     overlay?.remove();
     overlay = null;
     iframe = null;
+    setWorkbenchTheme(false);
     document.getElementById('card_workbench_open')?.focus({ preventScroll: true });
 }
 
@@ -386,24 +393,34 @@ function requestWorkbenchClose() {
     else closeWorkbench();
 }
 
-function syncWorkbenchLayout() {
-    if (!overlay || !iframe) return;
-    const mobile = mobileLayout();
-    if (mobile && !restoreThemeColor) {
+function setWorkbenchTheme(night) {
+    workbenchNight = night === true;
+    document.documentElement.classList.toggle('card-workbench-host-night', workbenchNight);
+    syncWorkbenchThemeColor();
+}
+
+function syncWorkbenchThemeColor() {
+    if (overlay && mobileLayout()) {
         const existing = document.querySelector('meta[name="theme-color"]');
         const meta = existing || document.head.appendChild(document.createElement('meta'));
         const previous = meta.getAttribute('content');
         meta.name = 'theme-color';
-        meta.content = '#ffffff';
-        restoreThemeColor = () => {
+        meta.content = workbenchNight ? '#080808' : '#ffffff';
+        restoreThemeColor ??= () => {
             if (!existing) meta.remove();
             else if (previous === null) meta.removeAttribute('content');
             else meta.setAttribute('content', previous);
         };
-    } else if (!mobile && restoreThemeColor) {
-        restoreThemeColor();
+    } else {
+        restoreThemeColor?.();
         restoreThemeColor = null;
     }
+}
+
+function syncWorkbenchLayout() {
+    if (!overlay || !iframe) return;
+    const mobile = mobileLayout();
+    syncWorkbenchThemeColor();
     const style = getComputedStyle(overlay.querySelector('.card-workbench-safe-area'));
     const outer = overlay.getBoundingClientRect();
     const frame = iframe.getBoundingClientRect();
@@ -438,7 +455,7 @@ function openWorkbench() {
     iframe.title = '写卡工作台';
     iframe.allowFullscreen = true;
     const frameUrl = new URL('./workbench.html', import.meta.url);
-    frameUrl.searchParams.set('v', '1.2.6');
+    frameUrl.searchParams.set('v', '1.2.7');
     iframe.src = frameUrl.href;
     iframe.addEventListener('load', () => {
         postToWorkbench({ type: 'ready' });
